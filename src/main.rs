@@ -323,19 +323,11 @@ async fn main() -> anyhow::Result<()> {
         if let Some(app) = app_weak_sub.upgrade() {
             let enabled = app.get_subtitles_enabled();
             
-            // Get current flags (as integer to avoid GType mismatch issues)
-            let current_flags: u32 = p_sub.property::<glib::Value>("flags").get::<u32>().unwrap_or(0x7); // Default to standard flags
-            let text_flag: u32 = 4; // GST_PLAY_FLAG_TEXT is bit 2 (0x4)
-
-            let new_flags = if enabled {
-                current_flags & !text_flag
+            if enabled {
+                // Turn off: set current-text to -1
+                p_sub.set_property("current-text", -1i32);
             } else {
-                current_flags | text_flag
-            };
-            
-            p_sub.set_property("flags", new_flags);
-            
-            if !enabled {
+                // Turn on: default to track 0
                 p_sub.set_property("current-text", 0i32);
             }
             
