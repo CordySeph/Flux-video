@@ -322,7 +322,13 @@ async fn main() -> anyhow::Result<()> {
     app.on_toggle_subtitles(move || {
         if let Some(app) = app_weak_sub.upgrade() {
             let enabled = app.get_subtitles_enabled();
-            p_sub.set_property("text-enabled", !enabled);
+            if enabled {
+                // Turn off: set current-text to -1 (disable)
+                p_sub.set_property("current-text", -1i32);
+            } else {
+                // Turn on: default to track 0
+                p_sub.set_property("current-text", 0i32);
+            }
             app.set_subtitles_enabled(!enabled);
         }
     });
