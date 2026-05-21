@@ -1,9 +1,9 @@
-import { Button, Slider, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import { Button, Slider, VerticalBox, HorizontalBox, ScrollView, StandardListView } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "Flux Video Player";
-    min-width: 800px;
-    min-height: 600px;
+    min-width: 900px;
+    min-height: 700px;
     background: #1a1a1a;
 
     in property <image> video-frame;
@@ -15,10 +15,18 @@ export component AppWindow inherits Window {
     in property <string> position-str: "00:00";
     in property <string> duration-str: "00:00";
     
+    // Playlist properties
+    in property <[StandardListViewItem]> playlist-items: [];
+    in property <int> current-index: -1;
+
     callback play-pause();
+    callback stop();
+    callback previous();
+    callback next();
     callback open-file();
     callback skip-intro();
     callback seek(duration);
+    callback select-item(int);
 
     VerticalBox {
         padding: 0;
@@ -45,18 +53,22 @@ export component AppWindow inherits Window {
             }
         }
 
-        // Controls
+        // Controls Area
         Rectangle {
-            height: 100px;
+            height: 120px;
             background: #2a2a2a;
             
             VerticalBox {
                 padding: 10px;
+                spacing: 5px;
                 
+                // Seek Bar
                 HorizontalBox {
                     Text {
                         text: position-str;
                         color: white;
+                        font-size: 14px;
+                        vertical-alignment: center;
                     }
                     Slider {
                         value: position / 1ms;
@@ -67,28 +79,71 @@ export component AppWindow inherits Window {
                     Text {
                         text: duration-str;
                         color: white;
+                        font-size: 14px;
+                        vertical-alignment: center;
                     }
                 }
 
+                // Buttons
                 HorizontalBox {
                     alignment: center;
-                    spacing: 20px;
+                    spacing: 15px;
                     
                     Button {
                         text: "Open";
                         clicked => { open-file(); }
                     }
-                    
-                    Button {
-                        text: is-playing ? "Pause" : "Play";
-                        clicked => { play-pause(); }
+
+                    HorizontalBox {
+                        spacing: 10px;
+                        Button {
+                            text: "⏮";
+                            clicked => { previous(); }
+                        }
+                        Button {
+                            text: is-playing ? "⏸" : "▶";
+                            width: 50px;
+                            clicked => { play-pause(); }
+                        }
+                        Button {
+                            text: "⏹";
+                            clicked => { stop(); }
+                        }
+                        Button {
+                            text: "⏭";
+                            clicked => { next(); }
+                        }
                     }
 
                     Text {
                         text: status-text;
-                        color: white;
+                        color: #aaa;
                         vertical-alignment: center;
+                        font-size: 14px;
+                        overflow: elide;
                     }
+                }
+            }
+        }
+
+        // Playlist Area
+        Rectangle {
+            height: 150px;
+            background: #222;
+            border-width: 1px;
+            border-color: #333;
+            
+            VerticalBox {
+                padding: 5px;
+                Text {
+                    text: "Playlist (" + playlist-items.length + ")";
+                    color: #888;
+                    font-size: 12px;
+                }
+                StandardListView {
+                    model: playlist-items;
+                    current-item: current-index;
+                    current-item-changed(idx) => { select-item(idx); }
                 }
             }
         }
