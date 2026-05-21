@@ -4,7 +4,7 @@ export component AppWindow inherits Window {
     title: "Flux Video Player";
     min-width: 900px;
     min-height: 700px;
-    background: #1a1a1a;
+    background: #0f0f0f;
 
     in property <image> video-frame;
     in property <string> status-text: "No file loaded";
@@ -52,135 +52,70 @@ export component AppWindow inherits Window {
 
     TouchArea {
         mouse-cursor: show-controls ? MouseCursor.default : MouseCursor.none;
-        pointer-event(event) => {
-            user-activity();
-        }
-        moved => {
-            user-activity();
-        }
+        pointer-event(event) => { user-activity(); }
+        moved => { user-activity(); }
 
         VerticalBox {
             padding: 0;
             spacing: 0;
 
-            // Video Display Area
             Rectangle {
-                background: black;
+                background: #000;
                 Image {
                     source: video-frame;
                     width: 100%;
                     height: 100%;
                     image-fit: contain;
                 }
-
-                // Skip Intro Button Overlay
                 if (show-skip-button && show-controls) : Button {
-                    text: "Skip Intro";
-                    width: 120px;
-                    height: 40px;
-                    x: parent.width - 140px;
-                    y: parent.height - 100px;
+                    text: "Skip Intro ⏭";
+                    primary: true;
+                    x: parent.width - 150px;
+                    y: parent.height - 120px;
                     clicked => { skip-intro(); }
                 }
             }
 
-            // Controls Area
             controls_rect := Rectangle {
-                height: 120px;
-                background: #2a2a2a;
+                height: 80px;
+                background: #1a1a1a;
+                clip: true;
+                
+                HorizontalBox {
+                    padding: 15px;
+                    spacing: 15px;
+
+                    Button { text: "📂"; clicked => { open-file(); } }
+                    
+                    HorizontalBox {
+                        spacing: 5px;
+                        Button { text: "⏮"; clicked => { previous(); } }
+                        Button { text: is-playing ? "⏸" : "▶"; width: 50px; clicked => { play-pause(); } }
+                        Button { text: "⏹"; clicked => { stop(); } }
+                        Button { text: "⏭"; clicked => { next(); } }
+                    }
+
+                    Slider {
+                        value: position / 1ms;
+                        minimum: 0;
+                        maximum: duration / 1ms;
+                        changed(val) => { seek(val * 1ms); }
+                    }
+
+                    Text { text: position-str + "/" + duration-str; color: #fff; font-size: 12px; vertical-alignment: center; }
+
+                    Button { text: is-fullscreen ? "❐" : "⛶"; clicked => { toggle-fullscreen(); } }
+                    Button { text: "☰"; clicked => { toggle-playlist(); } }
+                }
+            }
+
+            playlist_rect := Rectangle {
+                height: 150px;
+                background: #121212;
                 clip: true;
                 
                 VerticalBox {
                     padding: 10px;
-                    spacing: 5px;
-                    
-                    // Seek Bar
-                    HorizontalBox {
-                        Text {
-                            text: position-str;
-                            color: white;
-                            font-size: 14px;
-                            vertical-alignment: center;
-                        }
-                        Slider {
-                            value: position / 1ms;
-                            minimum: 0;
-                            maximum: duration / 1ms;
-                            changed(val) => { seek(val * 1ms); }
-                        }
-                        Text {
-                            text: duration-str;
-                            color: white;
-                            font-size: 14px;
-                            vertical-alignment: center;
-                        }
-                    }
-
-                    // Buttons
-                    HorizontalBox {
-                        alignment: center;
-                        spacing: 15px;
-                        
-                        Button {
-                            text: "Open";
-                            clicked => { open-file(); }
-                        }
-
-                        HorizontalBox {
-                            spacing: 10px;
-                            Button {
-                                text: "⏮";
-                                clicked => { previous(); }
-                            }
-                            Button {
-                                text: is-playing ? "⏸" : "▶";
-                                width: 50px;
-                                clicked => { play-pause(); }
-                            }
-                            Button {
-                                text: "⏹";
-                                clicked => { stop(); }
-                            }
-                            Button {
-                                text: "⏭";
-                                clicked => { next(); }
-                            }
-                            Button {
-                                text: is-fullscreen ? "❐" : "⛶";
-                                clicked => { toggle-fullscreen(); }
-                            }
-                            Button {
-                                text: playlist-visible ? "☰" : "☱";
-                                clicked => { toggle-playlist(); }
-                            }
-                        }
-
-                        Text {
-                            text: status-text;
-                            color: #aaa;
-                            vertical-alignment: center;
-                            font-size: 14px;
-                            overflow: elide;
-                        }
-                    }
-                }
-            }
-
-            // Playlist Area
-            playlist_rect := Rectangle {
-                height: 150px;
-                background: #222;
-                border-width: 1px;
-                border-color: #333;
-                clip: true;
-                
-                VerticalBox {
-                    padding: 5px;
-                    Text {
-                        text: "Playlist (" + playlist-items.length + ")";
-                        color: #888;
-                        font-size: 12px;
-                    }
                     StandardListView {
                         model: playlist-items;
                         current-item: current-index;
@@ -195,16 +130,10 @@ export component AppWindow inherits Window {
         hidden when is-fullscreen && !show-controls : {
             controls_rect.height: 0px;
             playlist_rect.height: 0px;
-            in {
-                animate controls_rect.height { duration: 250ms; easing: ease-in-out; }
-                animate playlist_rect.height { duration: 250ms; easing: ease-in-out; }
-            }
-            out {
-                animate controls_rect.height { duration: 250ms; easing: ease-in-out; }
-                animate playlist_rect.height { duration: 250ms; easing: ease-in-out; }
-            }
+            in { animate controls_rect.height, playlist_rect.height { duration: 250ms; } }
+            out { animate controls_rect.height, playlist_rect.height { duration: 250ms; } }
         }
-        playlist_hidden when (!playlist-visible && (is-fullscreen && show-controls)) || (!is-fullscreen && !playlist-visible) : {
+        playlist_hidden when !playlist-visible : {
             playlist_rect.height: 0px;
         }
     ]
