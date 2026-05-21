@@ -317,14 +317,27 @@ async fn main() -> anyhow::Result<()> {
         }
     });
 
-    let app_weak_timer = app_weak.clone();
+    let p_sub = pipeline.clone();
+    let app_weak_sub = app_weak.clone();
+    app.on_toggle_subtitles(move || {
+        if let Some(app) = app_weak_sub.upgrade() {
+            let enabled = app.get_subtitles_enabled();
+            p_sub.set_property("text-enabled", !enabled);
+            app.set_subtitles_enabled(!enabled);
+        }
+    });
+
+    let p_select = pipeline.clone();
+    app.on_select_subtitle(move |idx| {
+        p_select.set_property("current-text", idx);
+    });
     let p_timer = pipeline.clone();
     let skip_times_timer = skip_times.clone();
     let idle_timer_count = idle_ms.clone();
     let timer = slint::Timer::default();
     timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
-        if let Some(app) = app_weak_timer.upgrade() {
-            // Update Position/Duration (unchanged logic ...)
+        if let Some(app) = app_weak.upgrade() {
+            // Update Position/Duration
             let mut current_pos_ms = 0;
             if let Some(pos) = p_timer.query_position::<gst::ClockTime>() {
                 current_pos_ms = pos.mseconds();
