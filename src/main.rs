@@ -11,6 +11,8 @@ use std::sync::{Arc, Mutex};
 use std::rc::Rc;
 use std::path::PathBuf;
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 slint::include_modules!();
 
 struct PlaylistState {
@@ -285,12 +287,37 @@ async fn main() -> anyhow::Result<()> {
         }
     });
 
+    let app_weak_fs = app_weak.clone();
+    app.on_toggle_fullscreen(move || {
+        if let Some(app) = app_weak_fs.upgrade() {
+            let is_fs = app.get_is_fullscreen();
+            app.set_is_fullscreen(!is_fs);
+            let _ = app.window().set_fullscreen(!is_fs);
+        }
+    });
+
+    app.on_key_pressed(|_| {});
+
+    let idle_ms = Arc::new(AtomicU64::new(0));
+    let idle_reset = idle_ms.clone();
+    let app_weak_activity = app_weak.clone();
+    app.on_user_activity(move || {
+        idle_reset.store(0, Ordering::SeqCst);
+        if let Some(app) = app_weak_activity.upgrade() {
+            if !app.get_show_controls() {
+                app.set_show_controls(true);
+            }
+        }
+    });
+
     let app_weak_timer = app_weak.clone();
     let p_timer = pipeline.clone();
     let skip_times_timer = skip_times.clone();
+    let idle_timer_count = idle_ms.clone();
     let timer = slint::Timer::default();
     timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(100), move || {
         if let Some(app) = app_weak_timer.upgrade() {
+            // Update Position/Duration (unchanged logic ...)
             let mut current_pos_ms = 0;
             if let Some(pos) = p_timer.query_position::<gst::ClockTime>() {
                 current_pos_ms = pos.mseconds();
@@ -302,6 +329,8 @@ async fn main() -> anyhow::Result<()> {
                 app.set_duration(dur_ms as i64);
                 app.set_duration_str(format_duration(dur_ms).into());
             }
+
+            // Skip button logic (unchanged ...)
             let st = skip_times_timer.lock().unwrap();
             let show = st.iter().any(|i| {
                 let start = (i.interval.start_time * 1000.0) as u64;
@@ -309,6 +338,18 @@ async fn main() -> anyhow::Result<()> {
                 current_pos_ms >= start && current_pos_ms <= end && i.skip_type == "op"
             });
             app.set_show_skip_button(show);
+
+            // Auto-hide controls logic
+            let current_idle = idle_timer_count.fetch_add(100, Ordering::SeqCst);
+            if app.get_is_fullscreen() && current_idle >= 3000 {
+                if app.get_show_controls() {
+                    app.set_show_controls(false);
+                }
+            } else {
+                if !app.get_show_controls() {
+                    app.set_show_controls(true);
+                }
+            }
         }
     });
 

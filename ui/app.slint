@@ -15,9 +15,10 @@ export component AppWindow inherits Window {
     in property <string> position-str: "00:00";
     in property <string> duration-str: "00:00";
     
-    // Playlist properties
     in property <[StandardListViewItem]> playlist-items: [];
     in property <int> current-index: -1;
+    in property <bool> is-fullscreen: false;
+    in property <bool> show-controls: true;
 
     callback play-pause();
     callback stop();
@@ -27,125 +28,174 @@ export component AppWindow inherits Window {
     callback skip-intro();
     callback seek(duration);
     callback select-item(int);
+    callback toggle-fullscreen();
+    callback key-pressed(string);
+    callback user-activity();
 
-    VerticalBox {
-        padding: 0;
-        spacing: 0;
+    forward-focus: keyboard-handler;
 
-        // Video Display Area
-        Rectangle {
-            background: black;
-            Image {
-                source: video-frame;
-                width: 100%;
-                height: 100%;
-                image-fit: contain;
-            }
+    keyboard-handler := FocusScope {
+        key-pressed(event) => {
+            user-activity();
+            key-pressed(event.text);
+            if (event.text == " ") { play-pause(); return accept; }
+            if (event.text == "f" || event.text == "F") { toggle-fullscreen(); return accept; }
+            if (event.text == Key.Escape && is-fullscreen) { toggle-fullscreen(); return accept; }
+            if (event.text == Key.LeftArrow) { seek(position - 10s); return accept; }
+            if (event.text == Key.RightArrow) { seek(position + 10s); return accept; }
+            accept
+        }
+    }
 
-            // Skip Intro Button Overlay
-            if (show-skip-button) : Button {
-                text: "Skip Intro";
-                width: 120px;
-                height: 40px;
-                x: parent.width - 140px;
-                y: parent.height - 100px;
-                clicked => { skip-intro(); }
-            }
+    TouchArea {
+        mouse-cursor: show-controls ? MouseCursor.default : MouseCursor.none;
+        pointer-event(event) => {
+            user-activity();
+        }
+        moved => {
+            user-activity();
         }
 
-        // Controls Area
-        Rectangle {
-            height: 120px;
-            background: #2a2a2a;
-            
-            VerticalBox {
-                padding: 10px;
-                spacing: 5px;
+        VerticalBox {
+            padding: 0;
+            spacing: 0;
+
+            // Video Display Area
+            Rectangle {
+                background: black;
+                Image {
+                    source: video-frame;
+                    width: 100%;
+                    height: 100%;
+                    image-fit: contain;
+                }
+
+                // Skip Intro Button Overlay
+                if (show-skip-button && show-controls) : Button {
+                    text: "Skip Intro";
+                    width: 120px;
+                    height: 40px;
+                    x: parent.width - 140px;
+                    y: parent.height - 100px;
+                    clicked => { skip-intro(); }
+                }
+            }
+
+            // Controls Area
+            controls_rect := Rectangle {
+                height: 120px;
+                background: #2a2a2a;
+                clip: true;
                 
-                // Seek Bar
-                HorizontalBox {
-                    Text {
-                        text: position-str;
-                        color: white;
-                        font-size: 14px;
-                        vertical-alignment: center;
-                    }
-                    Slider {
-                        value: position / 1ms;
-                        minimum: 0;
-                        maximum: duration / 1ms;
-                        changed(val) => { seek(val * 1ms); }
-                    }
-                    Text {
-                        text: duration-str;
-                        color: white;
-                        font-size: 14px;
-                        vertical-alignment: center;
-                    }
-                }
-
-                // Buttons
-                HorizontalBox {
-                    alignment: center;
-                    spacing: 15px;
+                VerticalBox {
+                    padding: 10px;
+                    spacing: 5px;
                     
-                    Button {
-                        text: "Open";
-                        clicked => { open-file(); }
-                    }
-
+                    // Seek Bar
                     HorizontalBox {
-                        spacing: 10px;
-                        Button {
-                            text: "⏮";
-                            clicked => { previous(); }
+                        Text {
+                            text: position-str;
+                            color: white;
+                            font-size: 14px;
+                            vertical-alignment: center;
                         }
-                        Button {
-                            text: is-playing ? "⏸" : "▶";
-                            width: 50px;
-                            clicked => { play-pause(); }
+                        Slider {
+                            value: position / 1ms;
+                            minimum: 0;
+                            maximum: duration / 1ms;
+                            changed(val) => { seek(val * 1ms); }
                         }
-                        Button {
-                            text: "⏹";
-                            clicked => { stop(); }
-                        }
-                        Button {
-                            text: "⏭";
-                            clicked => { next(); }
+                        Text {
+                            text: duration-str;
+                            color: white;
+                            font-size: 14px;
+                            vertical-alignment: center;
                         }
                     }
 
-                    Text {
-                        text: status-text;
-                        color: #aaa;
-                        vertical-alignment: center;
-                        font-size: 14px;
-                        overflow: elide;
+                    // Buttons
+                    HorizontalBox {
+                        alignment: center;
+                        spacing: 15px;
+                        
+                        Button {
+                            text: "Open";
+                            clicked => { open-file(); }
+                        }
+
+                        HorizontalBox {
+                            spacing: 10px;
+                            Button {
+                                text: "⏮";
+                                clicked => { previous(); }
+                            }
+                            Button {
+                                text: is-playing ? "⏸" : "▶";
+                                width: 50px;
+                                clicked => { play-pause(); }
+                            }
+                            Button {
+                                text: "⏹";
+                                clicked => { stop(); }
+                            }
+                            Button {
+                                text: "⏭";
+                                clicked => { next(); }
+                            }
+                            Button {
+                                text: is-fullscreen ? "❐" : "⛶";
+                                clicked => { toggle-fullscreen(); }
+                            }
+                        }
+
+                        Text {
+                            text: status-text;
+                            color: #aaa;
+                            vertical-alignment: center;
+                            font-size: 14px;
+                            overflow: elide;
+                        }
                     }
                 }
             }
-        }
 
-        // Playlist Area
-        Rectangle {
-            height: 150px;
-            background: #222;
-            border-width: 1px;
-            border-color: #333;
-            
-            VerticalBox {
-                padding: 5px;
-                Text {
-                    text: "Playlist (" + playlist-items.length + ")";
-                    color: #888;
-                    font-size: 12px;
-                }
-                StandardListView {
-                    model: playlist-items;
-                    current-item: current-index;
-                    current-item-changed(idx) => { select-item(idx); }
+            // Playlist Area
+            playlist_rect := Rectangle {
+                height: 150px;
+                background: #222;
+                border-width: 1px;
+                border-color: #333;
+                clip: true;
+                
+                VerticalBox {
+                    padding: 5px;
+                    Text {
+                        text: "Playlist (" + playlist-items.length + ")";
+                        color: #888;
+                        font-size: 12px;
+                    }
+                    StandardListView {
+                        model: playlist-items;
+                        current-item: current-index;
+                        current-item-changed(idx) => { select-item(idx); }
+                    }
                 }
             }
         }
     }
+
+    states [
+        hidden when is-fullscreen && !show-controls : {
+            controls_rect.height: 0px;
+            playlist_rect.height: 0px;
+            in {
+                animate controls_rect.height { duration: 250ms; easing: ease-in-out; }
+                animate playlist_rect.height { duration: 250ms; easing: ease-in-out; }
+            }
+            out {
+                animate controls_rect.height { duration: 250ms; easing: ease-in-out; }
+                animate playlist_rect.height { duration: 250ms; easing: ease-in-out; }
+            }
+        }
+    ]
 }
