@@ -15,6 +15,7 @@ tokio = { version = "1", features = ["full"] }
 rfd = "0.14"
 regex = "1.10"
 glib = "0.19"
+url = "2.5"
 
 [build-dependencies]
 slint-build = "1.7"

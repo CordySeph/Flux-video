@@ -6,6 +6,7 @@ use gstreamer as gst;
 use gstreamer_video as gst_video;
 use gstreamer_app as gst_app;
 use gst::prelude::*;
+use gst_video::VideoFrameExt;
 use std::sync::{Arc, Mutex};
 
 slint::include_modules!();
@@ -48,13 +49,24 @@ async fn main() -> anyhow::Result<()> {
         .build()
         .map_err(|_| anyhow::anyhow!("Failed to create videoconvert"))?;
     
+    let videoscale = gst::ElementFactory::make("videoscale")
+        .build()
+        .map_err(|_| anyhow::anyhow!("Failed to create videoscale"))?;
+
+    let videorate = gst::ElementFactory::make("videorate")
+        .build()
+        .map_err(|_| anyhow::anyhow!("Failed to create videorate"))?;
+
+    let queue = gst::ElementFactory::make("queue")
+        .build()
+        .map_err(|_| anyhow::anyhow!("Failed to create queue"))?;
+
     let sink_bin = gst::Bin::new();
-    sink_bin.add(&videoconvert).unwrap();
-    sink_bin.add(sink.upcast_ref::<gst::Element>()).unwrap();
-    videoconvert.link(sink.upcast_ref::<gst::Element>()).unwrap();
+    sink_bin.add_many(&[&queue, &videoconvert, &videoscale, &videorate, sink.upcast_ref::<gst::Element>()]).unwrap();
+    gst::Element::link_many(&[&queue, &videoconvert, &videoscale, &videorate, sink.upcast_ref::<gst::Element>()]).unwrap();
     
     // Add ghost pad to the bin
-    let pad = videoconvert.static_pad("sink").expect("Failed to get sink pad from videoconvert");
+    let pad = queue.static_pad("sink").expect("Failed to get sink pad from queue");
     let ghost_pad = gst::GhostPad::builder_with_target(&pad)
         .expect("Failed to create ghost pad builder")
         .name("sink")
@@ -62,6 +74,7 @@ async fn main() -> anyhow::Result<()> {
     sink_bin.add_pad(&ghost_pad).unwrap();
     
     pipeline.set_property("video-sink", &sink_bin);
+    // Remove the failing sync_state_with_parent(). Playbin handles its sinks.
 
     sink.set_caps(Some(&gst_video::VideoCapsBuilder::new()
         .format(gst_video::VideoFormat::Rgb)
@@ -80,8 +93,25 @@ async fn main() -> anyhow::Result<()> {
                 let frame = gst_video::VideoFrame::from_buffer_readable(buffer.to_owned(), &info)
                     .map_err(|_| gst::FlowError::Error)?;
 
-                let mut pixel_buffer = SharedPixelBuffer::<Rgb8Pixel>::new(info.width(), info.height());
-                pixel_buffer.make_mut_bytes().copy_from_slice(frame.plane_data(0).unwrap());
+                let width = info.width() as usize;
+                let height = info.height() as usize;
+                let mut pixel_buffer = SharedPixelBuffer::<Rgb8Pixel>::new(width as u32, height as u32);
+                
+                let stride = frame.plane_stride()[0] as usize;
+                let data = frame.plane_data(0).unwrap();
+                let dest = pixel_buffer.make_mut_bytes();
+                
+                // Copy row by row to handle potential padding (stride != width * 3)
+                for y in 0..height {
+                    let src_start = y * stride;
+                    let src_end = src_start + width * 3;
+                    let dest_start = y * width * 3;
+                    let dest_end = dest_start + width * 3;
+                    
+                    if src_end <= data.len() && dest_end <= dest.len() {
+                        dest[dest_start..dest_end].copy_from_slice(&data[src_start..src_end]);
+                    }
+                }
 
                 let app_weak = app_weak_frame.clone();
                 let _ = slint::invoke_from_event_loop(move || {
@@ -137,8 +167,6 @@ async fn main() -> anyhow::Result<()> {
             if let Some(ep) = meta.episode {
                 println!("Detected Episode: {}", ep);
                 let skip_times_fetch = skip_times_open.clone();
-                // For now, we use a placeholder MAL ID (e.g., 52299 for Solo Leveling)
-                // We'll need a way to let user set this or search.
                 tokio::spawn(async move {
                     if let Ok(times) = aniskip::fetch_skip_times(52299, ep).await {
                         let mut st = skip_times_fetch.lock().unwrap();
@@ -148,7 +176,7 @@ async fn main() -> anyhow::Result<()> {
                 });
             }
 
-            let uri = format!("file://{}", path.to_str().unwrap());
+            let uri = url::Url::from_file_path(&path).unwrap().to_string();
             let _ = p_open.set_state(gst::State::Null);
             p_open.set_property("uri", &uri);
             let _ = p_open.set_state(gst::State::Playing);

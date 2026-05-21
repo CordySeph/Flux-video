@@ -1459,6 +1459,7 @@ dependencies = [
  "slint",
  "slint-build",
  "tokio",
+ "url",
 ]
 
 [[package]]
