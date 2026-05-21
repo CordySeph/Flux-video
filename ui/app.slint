@@ -1,0 +1,96 @@
+import { Button, Slider, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export component AppWindow inherits Window {
+    title: "Flux Video Player";
+    min-width: 800px;
+    min-height: 600px;
+    background: #1a1a1a;
+
+    in property <image> video-frame;
+    in property <string> status-text: "No file loaded";
+    in property <bool> is-playing: false;
+    in property <bool> show-skip-button: false;
+    in property <duration> position: 0ms;
+    in property <duration> duration: 0ms;
+    in property <string> position-str: "00:00";
+    in property <string> duration-str: "00:00";
+    
+    callback play-pause();
+    callback open-file();
+    callback skip-intro();
+    callback seek(duration);
+
+    VerticalBox {
+        padding: 0;
+        spacing: 0;
+
+        // Video Display Area
+        Rectangle {
+            background: black;
+            Image {
+                source: video-frame;
+                width: 100%;
+                height: 100%;
+                image-fit: contain;
+            }
+
+            // Skip Intro Button Overlay
+            if (show-skip-button) : Button {
+                text: "Skip Intro";
+                width: 120px;
+                height: 40px;
+                x: parent.width - 140px;
+                y: parent.height - 100px;
+                clicked => { skip-intro(); }
+            }
+        }
+
+        // Controls
+        Rectangle {
+            height: 100px;
+            background: #2a2a2a;
+            
+            VerticalBox {
+                padding: 10px;
+                
+                HorizontalBox {
+                    Text {
+                        text: position-str;
+                        color: white;
+                    }
+                    Slider {
+                        value: position / 1ms;
+                        minimum: 0;
+                        maximum: duration / 1ms;
+                        changed(val) => { seek(val * 1ms); }
+                    }
+                    Text {
+                        text: duration-str;
+                        color: white;
+                    }
+                }
+
+                HorizontalBox {
+                    alignment: center;
+                    spacing: 20px;
+                    
+                    Button {
+                        text: "Open";
+                        clicked => { open-file(); }
+                    }
+                    
+                    Button {
+                        text: is-playing ? "Pause" : "Play";
+                        clicked => { play-pause(); }
+                    }
+
+                    Text {
+                        text: status-text;
+                        color: white;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}

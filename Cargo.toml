@@ -1,0 +1,20 @@
+[package]
+name = "flux-video"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+slint = "1.7"
+gstreamer = "0.22"
+gstreamer-video = "0.22"
+gstreamer-app = "0.22"
+anyhow = "1.0"
+reqwest = { version = "0.11", features = ["json"] }
+serde = { version = "1.0", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+rfd = "0.14"
+regex = "1.10"
+glib = "0.19"
+
+[build-dependencies]
+slint-build = "1.7"
