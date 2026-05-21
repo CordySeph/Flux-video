@@ -19,6 +19,7 @@ export component AppWindow inherits Window {
     in property <int> current-index: -1;
     in property <bool> is-fullscreen: false;
     in property <bool> show-controls: true;
+    in property <bool> playlist-visible: true;
 
     callback play-pause();
     callback stop();
@@ -29,6 +30,7 @@ export component AppWindow inherits Window {
     callback seek(duration);
     callback select-item(int);
     callback toggle-fullscreen();
+    callback toggle-playlist();
     callback key-pressed(string);
     callback user-activity();
 
@@ -40,6 +42,7 @@ export component AppWindow inherits Window {
             key-pressed(event.text);
             if (event.text == " ") { play-pause(); return accept; }
             if (event.text == "f" || event.text == "F") { toggle-fullscreen(); return accept; }
+            if (event.text == "p" || event.text == "P") { toggle-playlist(); return accept; }
             if (event.text == Key.Escape && is-fullscreen) { toggle-fullscreen(); return accept; }
             if (event.text == Key.LeftArrow) { seek(position - 10s); return accept; }
             if (event.text == Key.RightArrow) { seek(position + 10s); return accept; }
@@ -146,6 +149,10 @@ export component AppWindow inherits Window {
                                 text: is-fullscreen ? "❐" : "⛶";
                                 clicked => { toggle-fullscreen(); }
                             }
+                            Button {
+                                text: playlist-visible ? "☰" : "☱";
+                                clicked => { toggle-playlist(); }
+                            }
                         }
 
                         Text {
@@ -196,6 +203,9 @@ export component AppWindow inherits Window {
                 animate controls_rect.height { duration: 250ms; easing: ease-in-out; }
                 animate playlist_rect.height { duration: 250ms; easing: ease-in-out; }
             }
+        }
+        playlist_hidden when (!playlist-visible && (is-fullscreen && show-controls)) || (!is-fullscreen && !playlist-visible) : {
+            playlist_rect.height: 0px;
         }
     ]
 }

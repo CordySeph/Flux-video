@@ -287,12 +287,19 @@ async fn main() -> anyhow::Result<()> {
         }
     });
 
-    let app_weak_fs = app_weak.clone();
+    let app_weak_fs_1 = app_weak.clone();
     app.on_toggle_fullscreen(move || {
-        if let Some(app) = app_weak_fs.upgrade() {
+        if let Some(app) = app_weak_fs_1.upgrade() {
             let is_fs = app.get_is_fullscreen();
             app.set_is_fullscreen(!is_fs);
             let _ = app.window().set_fullscreen(!is_fs);
+        }
+    });
+
+    let app_weak_fs_2 = app_weak.clone();
+    app.on_toggle_playlist(move || {
+        if let Some(app) = app_weak_fs_2.upgrade() {
+            app.set_playlist_visible(!app.get_playlist_visible());
         }
     });
 
